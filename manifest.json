@@ -1,0 +1,39 @@
+{
+  "name": "Defence System — Control Centre",
+  "short_name": "DEFENCE",
+  "description": "Smart multi-layer defence system control app",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["utilities", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Owner Mode ON",
+      "short_name": "Owner ON",
+      "url": "/index.html?owner=on",
+      "description": "Enable owner mode instantly"
+    },
+    {
+      "name": "Simulate Breach",
+      "short_name": "Breach Test",
+      "url": "/index.html?demo=true",
+      "description": "Run a breach simulation"
+    }
+  ]
+}

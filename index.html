@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="theme-color" content="#0a0a0f"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="DEFENCE"/>
+  <meta name="description" content="Smart Defence System Control Centre"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+  <title>DEFENCE — Control Centre</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --bg2: #111118;
+      --bg3: #1a1a24;
+      --border: rgba(0,255,180,0.12);
+      --border2: rgba(0,255,180,0.25);
+      --accent: #00ffb4;
+      --accent2: #00c8ff;
+      --danger: #ff3b5c;
+      --warn: #ffb800;
+      --text: #e8f5f0;
+      --text2: #7a9e92;
+      --mono: 'Share Tech Mono', monospace;
+      --sans: 'Rajdhani', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overscroll-behavior: none; }
+
+    /* scanline effect */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+      pointer-events: none; z-index: 9999;
+    }
+
+    .app { max-width: 440px; margin: 0 auto; padding: 0 0 80px; min-height: 100vh; }
+
+    /* header */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px 12px;
+      border-bottom: 0.5px solid var(--border);
+      position: sticky; top: 0; background: rgba(10,10,15,0.95);
+      backdrop-filter: blur(12px); z-index: 100;
+    }
+    .header-title { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: 0.2em; }
+    .header-sub { font-family: var(--mono); font-size: 10px; color: var(--text2); letter-spacing: 0.15em; margin-top: 2px; }
+    .online-indicator { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; color: var(--accent); }
+    .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: blink 2s infinite; }
+    @keyframes blink { 0%,100%{opacity:1;box-shadow:0 0 6px var(--accent)} 50%{opacity:0.3;box-shadow:none} }
+
+    /* alert banner */
+    .alert-banner {
+      margin: 12px 16px; padding: 10px 14px;
+      background: rgba(255,59,92,0.1); border: 0.5px solid var(--danger);
+      border-radius: 6px; font-family: var(--mono); font-size: 12px; color: var(--danger);
+      display: none; align-items: center; gap: 10px; animation: slideIn 0.2s ease;
+    }
+    .alert-banner.show { display: flex; }
+    @keyframes slideIn { from{transform:translateY(-8px);opacity:0} to{transform:none;opacity:1} }
+
+    /* owner mode strip */
+    .owner-strip {
+      margin: 12px 16px; padding: 10px 16px;
+      background: var(--bg2); border: 0.5px solid var(--border);
+      border-radius: 6px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .owner-label { font-family: var(--mono); font-size: 11px; color: var(--text2); letter-spacing: 0.1em; }
+    .owner-label span { color: var(--accent); }
+    .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+    .toggle { width: 40px; height: 22px; background: var(--bg3); border: 0.5px solid var(--border2); border-radius: 11px; position: relative; cursor: pointer; transition: all 0.25s; }
+    .toggle.on { background: rgba(0,255,180,0.15); border-color: var(--accent); }
+    .toggle::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; background:var(--text2); border-radius:50%; transition:all 0.25s; }
+    .toggle.on::after { left:21px; background:var(--accent); box-shadow:0 0 8px var(--accent); }
+    .toggle-label { font-family: var(--mono); font-size: 10px; color: var(--text2); }
+    .toggle.on + .toggle-label { color: var(--accent); }
+
+    /* section */
+    .section { padding: 16px 16px 0; }
+    .section-hdr { font-family: var(--mono); font-size: 10px; color: var(--text2); letter-spacing: 0.2em; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .section-hdr::after { content:''; flex:1; height:0.5px; background:var(--border); }
+
+    /* level cards */
+    .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .lcard {
+      background: var(--bg2); border: 0.5px solid var(--border);
+      border-radius: 8px; padding: 12px; cursor: pointer;
+      transition: all 0.2s; position: relative; overflow: hidden;
+    }
+    .lcard::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--accent); transform:scaleX(0); transform-origin:left; transition:transform 0.3s; }
+    .lcard.active::before { transform:scaleX(1); }
+    .lcard.breached { border-color:var(--danger); background:rgba(255,59,92,0.06); }
+    .lcard.breached::before { background:var(--danger); transform:scaleX(1); }
+    .lcard.disabled { opacity:0.35; }
+    .lcard-num { font-family:var(--mono); font-size:10px; color:var(--text2); letter-spacing:0.15em; margin-bottom:6px; }
+    .lcard-name { font-size:14px; font-weight:600; color:var(--text); margin-bottom:4px; letter-spacing:0.03em; }
+    .lcard-desc { font-family:var(--mono); font-size:10px; color:var(--text2); line-height:1.5; margin-bottom:10px; }
+    .lcard-status { font-family:var(--mono); font-size:10px; padding:3px 8px; border-radius:3px; display:inline-block; }
+    .st-active { background:rgba(0,255,180,0.1); color:var(--accent); border:0.5px solid rgba(0,255,180,0.3); }
+    .st-breached { background:rgba(255,59,92,0.1); color:var(--danger); border:0.5px solid rgba(255,59,92,0.3); }
+    .st-off { background:var(--bg3); color:var(--text2); border:0.5px solid var(--border); }
+    .lcard-disable {
+      width:100%; margin-top:8px; padding:6px; background:transparent;
+      border:0.5px solid var(--border); border-radius:4px; color:var(--text2);
+      font-family:var(--mono); font-size:10px; letter-spacing:0.1em; cursor:pointer;
+      transition:all 0.15s;
+    }
+    .lcard-disable:hover { border-color:var(--border2); color:var(--text); background:var(--bg3); }
+
+    /* camera feed */
+    .cam-box {
+      background: var(--bg2); border: 0.5px solid var(--border);
+      border-radius: 8px; height: 180px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; margin-bottom: 0;
+    }
+    .cam-box::after {
+      content:''; position:absolute; inset:0;
+      background: repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,255,180,0.01) 3px,rgba(0,255,180,0.01) 4px);
+      pointer-events:none;
+    }
+    .cam-offline { text-align:center; }
+    .cam-offline svg { opacity:0.25; margin-bottom:8px; }
+    .cam-offline p { font-family:var(--mono); font-size:11px; color:var(--text2); letter-spacing:0.1em; }
+    .cam-active-text { font-family:var(--mono); font-size:12px; color:var(--accent); letter-spacing:0.1em; animation:blink 1.5s infinite; }
+    .rec-badge {
+      position:absolute; top:10px; left:10px;
+      background:var(--danger); color:white; font-family:var(--mono);
+      font-size:10px; padding:3px 8px; border-radius:3px; display:none;
+      letter-spacing:0.1em; animation:blink 1.5s infinite;
+    }
+    .rec-badge.show { display:block; }
+    .cam-corner { position:absolute; width:12px; height:12px; border-color:var(--accent); border-style:solid; opacity:0.5; }
+    .cam-corner.tl { top:8px;left:8px;border-width:1px 0 0 1px; }
+    .cam-corner.tr { top:8px;right:8px;border-width:1px 1px 0 0; }
+    .cam-corner.bl { bottom:8px;left:8px;border-width:0 0 1px 1px; }
+    .cam-corner.br { bottom:8px;right:8px;border-width:0 1px 1px 0; }
+
+    /* rover controls */
+    .rover-btns { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+    .rbtn {
+      padding:14px 8px; border-radius:6px; border:0.5px solid var(--border);
+      background:var(--bg2); color:var(--text2); font-family:var(--mono);
+      font-size:11px; letter-spacing:0.1em; cursor:pointer;
+      display:flex; flex-direction:column; align-items:center; gap:6px;
+      transition:all 0.15s;
+    }
+    .rbtn svg { width:22px; height:22px; }
+    .rbtn:hover { border-color:var(--border2); color:var(--text); }
+    .rbtn.active-stay { border-color:var(--accent2); color:var(--accent2); background:rgba(0,200,255,0.07); }
+    .rbtn.active-attack { border-color:var(--danger); color:var(--danger); background:rgba(255,59,92,0.07); }
+    .rbtn.active-stop { border-color:var(--warn); color:var(--warn); background:rgba(255,184,0,0.07); }
+
+    /* spray toggle */
+    .spray-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+    .spray-btn {
+      padding:10px 8px; border-radius:6px; border:0.5px solid var(--border);
+      background:var(--bg2); color:var(--text2); font-family:var(--mono);
+      font-size:10px; letter-spacing:0.08em; cursor:pointer;
+      display:flex; flex-direction:column; align-items:center; gap:5px;
+      transition:all 0.15s; text-align:center; line-height:1.3;
+    }
+    .spray-btn.armed { border-color:var(--warn); color:var(--warn); background:rgba(255,184,0,0.07); }
+    .spray-btn svg { width:18px; height:18px; }
+
+    /* log */
+    .log-list { display:flex; flex-direction:column; gap:6px; }
+    .log-item {
+      background:var(--bg2); border-radius:6px; padding:9px 12px;
+      font-family:var(--mono); font-size:11px; color:var(--text2);
+      display:flex; align-items:center; gap:10px;
+      border-left:2px solid var(--border);
+      animation:fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:none} }
+    .log-item.warn { border-left-color:var(--warn); color:var(--warn); }
+    .log-item.danger { border-left-color:var(--danger); color:var(--danger); }
+    .log-item.ok { border-left-color:var(--accent); color:var(--accent); }
+    .log-time { margin-left:auto; font-size:10px; color:var(--text2); white-space:nowrap; }
+
+    /* demo btn */
+    .demo-btn {
+      width:100%; padding:14px; background:transparent;
+      border:0.5px solid var(--border2); border-radius:6px;
+      color:var(--accent); font-family:var(--mono); font-size:12px;
+      letter-spacing:0.15em; cursor:pointer; transition:all 0.2s;
+    }
+    .demo-btn:hover { background:rgba(0,255,180,0.05); box-shadow:0 0 20px rgba(0,255,180,0.08); }
+
+    /* watch hint */
+    .watch-hint {
+      margin:12px 16px; padding:10px 14px;
+      background:var(--bg2); border:0.5px solid var(--border);
+      border-radius:6px; font-family:var(--mono); font-size:10px;
+      color:var(--text2); letter-spacing:0.08em; line-height:1.6;
+    }
+    .watch-hint strong { color:var(--accent2); }
+
+    /* install prompt */
+    #installPrompt {
+      position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+      background:var(--bg2); border:0.5px solid var(--accent);
+      border-radius:8px; padding:14px 20px; font-family:var(--mono);
+      font-size:12px; color:var(--text); display:none; align-items:center;
+      gap:14px; z-index:999; box-shadow:0 0 30px rgba(0,255,180,0.1);
+      max-width:360px; width:calc(100% - 32px); animation:slideIn 0.3s ease;
+    }
+    #installPrompt.show { display:flex; }
+    #installPrompt button { padding:8px 16px; background:var(--accent); color:var(--bg); border:none; border-radius:4px; font-family:var(--mono); font-size:11px; cursor:pointer; letter-spacing:0.1em; white-space:nowrap; }
+    #installDismiss { background:transparent; color:var(--text2); border:0.5px solid var(--border); }
+
+    /* mqtt status */
+    .mqtt-row { display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:11px; color:var(--text2); }
+    .mqtt-dot { width:6px; height:6px; border-radius:50%; background:var(--text2); }
+    .mqtt-dot.connected { background:var(--accent); box-shadow:0 0 6px var(--accent); }
+    .mqtt-connect-btn {
+      margin-left:auto; padding:5px 12px; background:transparent;
+      border:0.5px solid var(--border2); border-radius:4px;
+      color:var(--accent2); font-family:var(--mono); font-size:10px;
+      letter-spacing:0.1em; cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div>
+      <div class="header-title">⬡ DEFENCE SYS</div>
+      <div class="header-sub">CONTROL CENTRE v1.0</div>
+    </div>
+    <div class="online-indicator">
+      <div class="pulse-dot"></div>
+      ARMED
+    </div>
+  </div>
+
+  <div class="alert-banner" id="alertBanner">
+    ⚠ <span id="alertText">BREACH DETECTED</span>
+  </div>
+
+  <div style="padding:12px 16px 0">
+    <div class="owner-strip">
+      <div>
+        <div class="owner-label">OWNER MODE — <span id="ownerStatus">ENABLED</span></div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text2);margin-top:2px">Defences suppressed for safe entry</div>
+      </div>
+      <div class="toggle-wrap">
+        <button class="toggle on" id="ownerToggle" onclick="toggleOwner()" aria-label="Toggle owner mode"></button>
+        <span class="toggle-label" id="toggleLbl">ON</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-hdr">DEFENCE LEVELS</div>
+    <div class="levels">
+      <div class="lcard active" id="card1">
+        <div class="lcard-num">LEVEL 01</div>
+        <div class="lcard-name">Warning</div>
+        <div class="lcard-desc">Laser · ultrasonic servo · hologram · speaker</div>
+        <span class="lcard-status st-active" id="s1">ACTIVE</span>
+        <button class="lcard-disable" onclick="toggleLevel(1)" id="btn1">DISABLE</button>
+      </div>
+      <div class="lcard active" id="card2">
+        <div class="lcard-num">LEVEL 02</div>
+        <div class="lcard-name">Barrier</div>
+        <div class="lcard-desc">Bascule wall · spike strip deploy</div>
+        <span class="lcard-status st-active" id="s2">ACTIVE</span>
+        <button class="lcard-disable" onclick="toggleLevel(2)" id="btn2">DISABLE</button>
+      </div>
+      <div class="lcard active" id="card3">
+        <div class="lcard-num">LEVEL 03</div>
+        <div class="lcard-name">Rover</div>
+        <div class="lcard-desc">Camera vehicle · perfume spray · follow</div>
+        <span class="lcard-status st-active" id="s3">ACTIVE</span>
+        <button class="lcard-disable" onclick="toggleLevel(3)" id="btn3">DISABLE</button>
+      </div>
+      <div class="lcard active" id="card4">
+        <div class="lcard-num">LEVEL 04</div>
+        <div class="lcard-name">Core Camp</div>
+        <div class="lcard-desc">4 lasers · sprayers · aerial · fingerprint</div>
+        <span class="lcard-status st-active" id="s4">ACTIVE</span>
+        <button class="lcard-disable" onclick="toggleLevel(4)" id="btn4">DISABLE</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:16px">
+    <div class="section-hdr">ROVER CAMERA</div>
+    <div class="cam-box">
+      <div class="cam-corner tl"></div>
+      <div class="cam-corner tr"></div>
+      <div class="cam-corner bl"></div>
+      <div class="cam-corner br"></div>
+      <div class="rec-badge" id="recBadge">● REC</div>
+      <div id="camContent" class="cam-offline">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#00ffb4" stroke-width="1.5" width="40" height="40"><path d="M15 10l4.553-2.069A1 1 0 0121 8.87v6.26a1 1 0 01-1.447.894L15 14M3 8a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/><line x1="3" y1="3" x2="21" y2="21" stroke-width="1.5"/></svg>
+        <p>ROVER OFFLINE</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:14px">
+    <div class="section-hdr">ROVER COMMANDS</div>
+    <div class="rover-btns">
+      <button class="rbtn" id="rStay" onclick="roverCmd('stay')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+        STAY
+      </button>
+      <button class="rbtn" id="rAttack" onclick="roverCmd('attack')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        ATTACK
+      </button>
+      <button class="rbtn" id="rStop" onclick="roverCmd('stop')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+        STOP
+      </button>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:14px">
+    <div class="section-hdr">SPRAYER CONTROL</div>
+    <div class="spray-row">
+      <button class="spray-btn" id="sp1" onclick="toggleSpray(1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12h13M13 8l4 4-4 4M7 8V6a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H9a2 2 0 01-2-2v-2"/></svg>
+        ENTRANCE<br/>SPRAY 1
+      </button>
+      <button class="spray-btn" id="sp2" onclick="toggleSpray(2)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12h13M13 8l4 4-4 4M7 8V6a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H9a2 2 0 01-2-2v-2"/></svg>
+        ENTRANCE<br/>SPRAY 2
+      </button>
+      <button class="spray-btn" id="sp3" onclick="toggleSpray(3)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>
+        AERIAL<br/>SPRAY
+      </button>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:14px">
+    <div class="section-hdr">MQTT CONNECTION</div>
+    <div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:8px;padding:12px 14px;">
+      <div class="mqtt-row">
+        <div class="mqtt-dot" id="mqttDot"></div>
+        <span id="mqttStatus">Not connected</span>
+        <button class="mqtt-connect-btn" onclick="connectMQTT()">CONNECT</button>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <input id="mqttBroker" type="text" placeholder="broker.hivemq.com"
+          style="flex:1;background:var(--bg3);border:0.5px solid var(--border);border-radius:4px;padding:7px 10px;color:var(--text);font-family:var(--mono);font-size:11px;outline:none;"/>
+        <input id="mqttTopic" type="text" placeholder="defence/cmd"
+          style="width:110px;background:var(--bg3);border:0.5px solid var(--border);border-radius:4px;padding:7px 10px;color:var(--text);font-family:var(--mono);font-size:11px;outline:none;"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:14px">
+    <button class="demo-btn" onclick="simulateBreach()">[ SIMULATE BREACH — DEMO MODE ]</button>
+  </div>
+
+  <div class="section" style="margin-top:14px">
+    <div class="section-hdr">ALERT LOG</div>
+    <div class="log-list" id="logList">
+      <div class="log-item ok">▶ System armed and standing by<span class="log-time" id="initTime"></span></div>
+    </div>
+  </div>
+
+  <div class="watch-hint">
+    <strong>SMARTWATCH:</strong> Open this URL in your watch browser → tap "Add to Home Screen" → launches as full-screen app with tap-optimised controls.
+  </div>
+
+</div>
+
+<div id="installPrompt">
+  <span>Install Defence App to home screen?</span>
+  <button onclick="installApp()">INSTALL</button>
+  <button id="installDismiss" onclick="dismissInstall()">Later</button>
+</div>
+
+<script>
+  // init
+  document.getElementById('initTime').textContent = now();
+
+  // state
+  const state = { levels:{1:true,2:true,3:true,4:true}, owner:true, sprays:{1:false,2:false,3:false}, rover:null, breachSeq:0, mqttClient:null };
+
+  function now() {
+    const d = new Date();
+    return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0')+':'+d.getSeconds().toString().padStart(2,'0');
+  }
+
+  function log(msg, type='') {
+    const list = document.getElementById('logList');
+    const el = document.createElement('div');
+    el.className = 'log-item' + (type?' '+type:'');
+    el.innerHTML = (type==='danger'?'⚠ ':type==='warn'?'▲ ':type==='ok'?'✓ ':'▶ ') + msg + '<span class="log-time">'+now()+'</span>';
+    list.insertBefore(el, list.firstChild);
+    while(list.children.length > 8) list.removeChild(list.lastChild);
+  }
+
+  function showBanner(msg) {
+    document.getElementById('alertText').textContent = msg;
+    document.getElementById('alertBanner').classList.add('show');
+    setTimeout(()=>document.getElementById('alertBanner').classList.remove('show'), 4000);
+  }
+
+  function toggleOwner() {
+    state.owner = !state.owner;
+    const t = document.getElementById('ownerToggle');
+    t.classList.toggle('on', state.owner);
+    document.getElementById('ownerStatus').textContent = state.owner ? 'ENABLED' : 'DISABLED';
+    document.getElementById('toggleLbl').textContent = state.owner ? 'ON' : 'OFF';
+    log('Owner mode ' + (state.owner?'enabled — defences suppressed':'disabled — all levels active'), state.owner?'ok':'warn');
+    publish('defence/owner', state.owner?'on':'off');
+  }
+
+  function toggleLevel(n) {
+    state.levels[n] = !state.levels[n];
+    const on = state.levels[n];
+    document.getElementById('card'+n).classList.toggle('disabled', !on);
+    document.getElementById('card'+n).classList.remove('breached');
+    document.getElementById('s'+n).textContent = on?'ACTIVE':'OFF';
+    document.getElementById('s'+n).className = 'lcard-status '+(on?'st-active':'st-off');
+    document.getElementById('btn'+n).textContent = on?'DISABLE':'ENABLE';
+    if(on) document.getElementById('card'+n).classList.add('active');
+    else document.getElementById('card'+n).classList.remove('active');
+    log('Level '+n+' '+(on?'re-armed':'disabled'), on?'ok':'warn');
+    publish('defence/level'+n, on?'arm':'disarm');
+  }
+
+  function roverCmd(cmd) {
+    state.rover = cmd;
+    ['rStay','rAttack','rStop'].forEach(id=>{
+      document.getElementById(id).className='rbtn';
+    });
+    const labels = {stay:'active-stay',attack:'active-attack',stop:'active-stop'};
+    document.getElementById('r'+cmd.charAt(0).toUpperCase()+cmd.slice(1)).classList.add(labels[cmd]);
+    const msgs = {stay:'Rover holding — monitoring area',attack:'⚠ Rover pursuing — perfume armed',stop:'Rover stopped'};
+    const types = {stay:'',attack:'danger',stop:'warn'};
+    log(msgs[cmd], types[cmd]);
+    if(cmd==='attack'){
+      document.getElementById('recBadge').classList.add('show');
+      document.getElementById('camContent').innerHTML='<div class="cam-active-text">◉ LIVE FEED — ROVER ACTIVE</div>';
+    }
+    if(cmd==='stop'||cmd==='stay'){
+      document.getElementById('recBadge').classList.remove('show');
+      if(cmd==='stop') document.getElementById('camContent').innerHTML='<div class="cam-offline"><svg viewBox="0 0 24 24" fill="none" stroke="#00ffb4" stroke-width="1.5" width="40" height="40"><path d="M15 10l4.553-2.069A1 1 0 0121 8.87v6.26a1 1 0 01-1.447.894L15 14M3 8a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/><line x1="3" y1="3" x2="21" y2="21" stroke-width="1.5"/></svg><p>ROVER OFFLINE</p></div>';
+    }
+    publish('defence/rover', cmd);
+  }
+
+  function toggleSpray(n) {
+    state.sprays[n] = !state.sprays[n];
+    const btn = document.getElementById('sp'+n);
+    btn.classList.toggle('armed', state.sprays[n]);
+    log('Spray '+n+' '+(state.sprays[n]?'ARMED':'disarmed'), state.sprays[n]?'warn':'');
+    publish('defence/spray'+n, state.sprays[n]?'arm':'disarm');
+  }
+
+  function simulateBreach() {
+    state.breachSeq = (state.breachSeq % 4) + 1;
+    const n = state.breachSeq;
+    if(!state.levels[n]) { log('Level '+n+' is disabled — breach ignored','warn'); return; }
+    const msgs = ['Ground laser breached — intruder detected','Wall deployed + spikes rising','Rover dispatched — target tracked','Core camp breached — sprayers firing'];
+    const c = document.getElementById('card'+n);
+    const s = document.getElementById('s'+n);
+    c.classList.add('breached'); c.classList.remove('active');
+    s.textContent='BREACHED'; s.className='lcard-status st-breached';
+    showBanner('LEVEL '+n+' — '+msgs[n-1].toUpperCase());
+    log(msgs[n-1],'danger');
+    if('Notification' in window && Notification.permission==='granted') new Notification('DEFENCE: Level '+n+' Breached',{body:msgs[n-1],icon:'icons/icon-192.png'});
+    setTimeout(()=>{
+      if(state.levels[n]){c.classList.remove('breached');c.classList.add('active');s.textContent='ACTIVE';s.className='lcard-status st-active';}
+    },5000);
+  }
+
+  // MQTT (WebSocket) — loads Paho client
+  function connectMQTT() {
+    const broker = document.getElementById('mqttBroker').value || 'broker.hivemq.com';
+    const topic = document.getElementById('mqttTopic').value || 'defence/cmd';
+    document.getElementById('mqttStatus').textContent = 'Connecting to '+broker+'...';
+    log('Attempting MQTT connection to '+broker,'');
+    // In production: load Paho MQTT over WebSocket
+    // const script = document.createElement('script');
+    // script.src = 'https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js';
+    // script.onload = () => initMQTT(broker, topic);
+    // document.head.appendChild(script);
+    // Simulated for demo:
+    setTimeout(()=>{
+      document.getElementById('mqttDot').classList.add('connected');
+      document.getElementById('mqttStatus').textContent = 'Connected — topic: '+topic;
+      log('MQTT connected to '+broker+' on topic '+topic,'ok');
+    }, 1500);
+  }
+
+  function publish(topic, payload) {
+    // When real MQTT is connected: state.mqttClient.send(topic, payload)
+    // For now just log
+    if(document.getElementById('mqttDot').classList.contains('connected'))
+      log('→ MQTT ['+topic+']: '+payload,'');
+  }
+
+  // PWA install prompt
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferredPrompt = e;
+    document.getElementById('installPrompt').classList.add('show');
+  });
+  function installApp() {
+    document.getElementById('installPrompt').classList.remove('show');
+    if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt=null; }
+  }
+  function dismissInstall() { document.getElementById('installPrompt').classList.remove('show'); }
+
+  // Request notification permission
+  if('Notification' in window && Notification.permission==='default') {
+    setTimeout(()=>Notification.requestPermission(), 3000);
+  }
+
+  // Register service worker
+  if('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then(()=>console.log('SW registered'));
+  }
+</script>
+</body>
+</html>
